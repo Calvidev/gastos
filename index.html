@@ -39,12 +39,9 @@ button.cat[aria-pressed=false].otra i{opacity:.35}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .punto{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--color);margin-right:6px}
 .dia{font-size:13px;color:var(--tinta2);padding:14px 0 2px}
-.renglon{display:flex;align-items:center;border-bottom:1px solid var(--linea)}
-.quitar{display:flex;align-items:center;justify-content:center;flex:none;width:44px;min-height:56px;margin:0 0 0 -12px;cursor:pointer}
-.quitar input{width:20px;height:20px;margin:0;accent-color:var(--tinta2);cursor:inherit}
-.quitado .gasto strong,.quitado .gasto .num{text-decoration:line-through;color:var(--tinta2)}
-.quitado .punto{opacity:.35}
-.gasto{display:flex;flex:1;min-width:0;gap:12px;justify-content:space-between;align-items:center;text-align:left;background:none;border:0;padding:10px 0;min-height:56px}
+.gasto.quitado strong,.gasto.quitado .num{text-decoration:line-through;color:var(--tinta2)}
+.gasto.quitado .punto{opacity:.35}
+.gasto{display:flex;width:100%;gap:12px;justify-content:space-between;align-items:center;text-align:left;background:none;border:0;border-bottom:1px solid var(--linea);padding:10px 0;min-height:56px}
 .gasto span:first-child{min-width:0}
 .gasto strong{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .falta{color:var(--aviso);background:var(--avisoF);border-radius:8px;padding:3px 8px;font-size:14px;white-space:nowrap}
@@ -56,8 +53,13 @@ dialog{border:0;border-radius:18px;background:var(--sup);color:var(--tinta);widt
 dialog::backdrop{background:rgba(0,0,0,.5)}
 label{display:block;font-size:14px;color:var(--tinta2);margin-top:12px}
 label input:not([type=checkbox]),label select{display:block;width:100%;min-width:0;min-height:46px;margin-top:4px;padding:0 12px;border:1px solid var(--linea);border-radius:10px;background:var(--fondo);color:var(--tinta);font-size:16px;-webkit-appearance:none;appearance:none}
+/* iPhone centra la fecha y la pega arriba si no se le indica otra cosa. */
+@supports(-webkit-touch-callout:none){label input[type=datetime-local]{display:flex;align-items:center;text-align:left}}
+::-webkit-date-and-time-value{margin:0;text-align:left}
+label.check+label.check{margin-top:0}
 label.check{display:flex;gap:10px;align-items:center;color:var(--tinta);min-height:44px}
-label.check input{width:20px;height:20px;margin:0}
+#lQui[hidden]{display:none}
+label.check input{flex:none;width:20px;height:20px;margin:0}
 .acciones{display:flex;gap:10px;margin-top:16px}
 .acciones button{flex:1}
 .sec{background:none;border:1px solid var(--linea);border-radius:14px;min-height:50px}
@@ -86,7 +88,7 @@ button:disabled{opacity:.6}
     <div><section><h2>Últimos seis meses</h2><div id="meses"></div></section>
     <section id="secCat"><h2>Por categoría</h2><div id="cats"></div></section>
     <section id="secCom"><h2>Dónde gastas más</h2><div id="coms"></div></section></div>
-    <section><div id="cabLista"><h2 id="tLista">Gastos</h2><button type="button" id="todos" class="enlace" hidden>Ver todos</button></div><p class="nota">Marca la casilla para quitar un gasto de tus totales.</p><p id="errorQ" class="falta" style="white-space:normal" role="alert" hidden></p><div id="lista"></div></section>
+    <section><div id="cabLista"><h2 id="tLista">Gastos</h2><button type="button" id="todos" class="enlace" hidden>Ver todos</button></div><p class="nota">Toca un gasto para editarlo o quitarlo de tus totales.</p><div id="lista"></div></section>
   </div>
   <form id="conectar" hidden novalidate>
     <h2>Conecta tu tracker</h2>
@@ -106,6 +108,7 @@ button:disabled{opacity:.6}
     <label>Fecha y hora<input id="fFec" type="datetime-local"></label>
     <label>Categoría<select id="fCat"></select></label>
     <label class="check"><input id="fSie" type="checkbox">Usar siempre esta categoría para este comercio</label>
+    <label class="check" id="lQui"><input id="fQui" type="checkbox">Quitar este gasto de mis totales</label>
     <p id="error" role="alert" hidden></p>
     <div class="acciones"><button type="button" class="sec" id="cerrar">Cancelar</button><button class="principal" id="guardar">Guardar</button></div>
   </form>
@@ -113,7 +116,7 @@ button:disabled{opacity:.6}
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var clave = '', datos = null, mes = '', editando = null, filtro = '', enVuelo = {}, cambios = 0;
+  var clave = '', datos = null, mes = '', editando = null, filtro = '', inicial = '', cambios = 0;
   var MES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
   var MESL = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
   var DIA = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
@@ -214,7 +217,7 @@ button:disabled{opacity:.6}
         var sem = DIA[new Date(d + 'T12:00:00Z').getUTCDay()];
         filas.push(el('p', 'dia', d === datos.hoy.slice(0, 10) ? 'Hoy' : sem.charAt(0).toUpperCase() + sem.slice(1) + ' ' + Number(d.slice(8))));
       }
-      var b = el('button', 'gasto'), izq = el('span');
+      var b = el('button', 'gasto' + (g.quitado ? ' quitado' : '')), izq = el('span');
       b.type = 'button';
       var punto = el('i', 'punto'), cat = el('span', 'nota');
       punto.style.setProperty('--color', color(g.categoria));
@@ -222,41 +225,11 @@ button:disabled{opacity:.6}
       izq.append(el('strong', '', g.comercio), cat);
       b.append(izq, g.monto === null ? el('span', 'falta', 'Falta el monto') : el('span', 'num', fmt.format(g.monto)));
       b.onclick = function () { abrir(g); };
-      var fila = el('div', 'renglon' + (g.quitado ? ' quitado' : '')), lab = el('label', 'quitar'), caja = el('input');
-      caja.type = 'checkbox';
-      caja.id = 'q' + g.id;
-      caja.checked = !!g.quitado;
-      caja.disabled = !!enVuelo[g.id];
-      caja.setAttribute('aria-label', 'Quitar ' + g.comercio + ' del total');
-      caja.onchange = function () { quitar(g, caja.checked); };
-      lab.append(caja);
-      fila.append(lab, b);
-      filas.push(fila);
+      filas.push(b);
     });
     if (!filas.length) filas.push(el('p', 'vacio', datos.gastos.length ? 'No hay gastos en este mes.' : 'Tu próximo pago con Apple Pay aparecerá aquí.'));
     $('lista').replaceChildren.apply($('lista'), filas);
     $('cuerpo').hidden = $('nuevo').hidden = false;
-  }
-
-  // Quitar solo saca el gasto de los totales; se queda en la lista y en la hoja para poder devolverlo.
-  function quitar(g, si) {
-    function fijar(v) { datos.gastos.forEach(function (x) { if (x.id === g.id) x.quitado = v; }); }
-    function fin() {
-      delete enVuelo[g.id];
-      pintar();
-      if (document.activeElement === document.body && $('q' + g.id)) $('q' + g.id).focus({ preventScroll: true });
-    }
-    enVuelo[g.id] = true;
-    cambios++;
-    $('errorQ').hidden = true;
-    fijar(si);
-    pintar();
-    llamar('panelQuitar', { id: g.id, quitado: si }, function () { fijar(si); fin(); }, function (e) {
-      fijar(!si);
-      $('errorQ').textContent = 'No se guardó el cambio en ' + g.comercio + '. ' + (e.message || 'Inténtalo otra vez.');
-      $('errorQ').hidden = false;
-      fin();
-    });
   }
 
   function abrir(g) {
@@ -268,6 +241,9 @@ button:disabled{opacity:.6}
     $('fCat').value = g ? g.categoria : 'Otros';
     if (!$('fCat').value) $('fCat').value = 'Otros';
     $('fSie').checked = false;
+    $('lQui').hidden = !g;
+    $('fQui').checked = !!(g && g.quitado);
+    inicial = JSON.stringify(leerForma());
     $('error').hidden = true;
     $('dlg').showModal();
   }
@@ -277,24 +253,41 @@ button:disabled{opacity:.6}
   $('todos').onclick = function () { filtro = ''; pintar(); };
   $('nuevo').onclick = function () { abrir(null); };
   $('cerrar').onclick = function () { $('dlg').close(); };
+  function leerForma() {
+    return { id: editando ? editando.id : '', comercio: $('fCom').value, monto: $('fMon').value,
+      fecha: $('fFec').value.replace('T', ' '), categoria: $('fCat').value, siempre: $('fSie').checked };
+  }
   $('form').onsubmit = function (ev) {
     ev.preventDefault();
-    var g = { id: editando ? editando.id : '', comercio: $('fCom').value, monto: $('fMon').value,
-      fecha: $('fFec').value.replace('T', ' '), categoria: $('fCat').value, siempre: $('fSie').checked };
-    if (!g.comercio.trim()) return fallo({ message: 'Escribe el comercio.' });
-    if (!/[0-9]/.test(g.monto)) return fallo({ message: 'Escribe el monto.' });
-    if (!g.fecha) return fallo({ message: 'Elige la fecha.' });
+    var g = leerForma(), si = $('fQui').checked;
+    var marca = !!editando && si !== !!editando.quitado, campos = !editando || JSON.stringify(g) !== inicial;
+    if (campos) {
+      if (!g.comercio.trim()) return fallo({ message: 'Escribe el comercio.' });
+      if (!/[0-9]/.test(g.monto)) return fallo({ message: 'Escribe el monto.' });
+      if (!g.fecha) return fallo({ message: 'Elige la fecha.' });
+    }
+    function guardarCampos() {
+      if (!campos) { ocupado(false); $('dlg').close(); return pintar(); }
+      llamar('panelGuardar', g, function (d) {
+        cambios++; ocupado(false); filtro = ''; datos = d; mes = g.fecha.slice(0, 7); $('dlg').close(); pintar();
+      }, fallo);
+    }
     ocupado(true);
-    llamar('panelGuardar', g, function (d) {
-      ocupado(false); filtro = ''; datos = d; mes = g.fecha.slice(0, 7); $('dlg').close(); pintar();
+    if (!marca) return guardarCampos();
+    // Quitar solo saca el gasto de los totales; se queda en la lista y en la hoja para poder devolverlo.
+    llamar('panelQuitar', { id: g.id, quitado: si }, function () {
+      cambios++;
+      editando.quitado = si;
+      datos.gastos.forEach(function (x) { if (x.id === g.id) x.quitado = si; });
+      guardarCampos();
     }, fallo);
   };
 
   function cargar() {
     var antes = cambios;
     llamar('panelDatos', null, function (d) {
-      // Si marcaste algo mientras cargaba, esta respuesta ya es vieja.
-      if (datos && (antes !== cambios || Object.keys(enVuelo).length)) return;
+      // Si guardaste algo mientras cargaba, esta respuesta ya es vieja.
+      if (antes !== cambios) return;
       var primera = !datos;
       datos = d;
       if (primera) {
