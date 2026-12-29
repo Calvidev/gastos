@@ -39,7 +39,12 @@ button.cat[aria-pressed=false].otra i{opacity:.35}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .punto{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--color);margin-right:6px}
 .dia{font-size:13px;color:var(--tinta2);padding:14px 0 2px}
-.gasto{display:flex;width:100%;gap:12px;justify-content:space-between;align-items:center;text-align:left;background:none;border:0;border-bottom:1px solid var(--linea);padding:10px 0;min-height:56px}
+.renglon{display:flex;align-items:center;border-bottom:1px solid var(--linea)}
+.quitar{display:flex;align-items:center;justify-content:center;flex:none;width:44px;min-height:56px;margin:0 0 0 -12px;cursor:pointer}
+.quitar input{width:20px;height:20px;margin:0;accent-color:var(--tinta2);cursor:inherit}
+.quitado .gasto strong,.quitado .gasto .num{text-decoration:line-through;color:var(--tinta2)}
+.quitado .punto{opacity:.35}
+.gasto{display:flex;flex:1;min-width:0;gap:12px;justify-content:space-between;align-items:center;text-align:left;background:none;border:0;padding:10px 0;min-height:56px}
 .gasto span:first-child{min-width:0}
 .gasto strong{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .falta{color:var(--aviso);background:var(--avisoF);border-radius:8px;padding:3px 8px;font-size:14px;white-space:nowrap}
@@ -81,7 +86,7 @@ button:disabled{opacity:.6}
     <div><section><h2>Últimos seis meses</h2><div id="meses"></div></section>
     <section id="secCat"><h2>Por categoría</h2><div id="cats"></div></section>
     <section id="secCom"><h2>Dónde gastas más</h2><div id="coms"></div></section></div>
-    <section><div id="cabLista"><h2 id="tLista">Gastos</h2><button type="button" id="todos" class="enlace" hidden>Ver todos</button></div><div id="lista"></div></section>
+    <section><div id="cabLista"><h2 id="tLista">Gastos</h2><button type="button" id="todos" class="enlace" hidden>Ver todos</button></div><p class="nota">Marca la casilla para quitar un gasto de tus totales.</p><p id="errorQ" class="falta" style="white-space:normal" role="alert" hidden></p><div id="lista"></div></section>
   </div>
   <form id="conectar" hidden novalidate>
     <h2>Conecta tu tracker</h2>
@@ -108,7 +113,7 @@ button:disabled{opacity:.6}
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var clave = '', datos = null, mes = '', editando = null, filtro = '';
+  var clave = '', datos = null, mes = '', editando = null, filtro = '', enVuelo = {}, cambios = 0;
   var MES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
   var MESL = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
   var DIA = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
@@ -126,11 +131,11 @@ button:disabled{opacity:.6}
     return Math.floor(t / 12) + '-' + ('0' + (t % 12 + 1)).slice(-2);
   }
   function delMes(m) { return datos.gastos.filter(function (g) { return g.fecha.slice(0, 7) === m; }); }
-  function suma(l) { return l.reduce(function (s, g) { return s + (g.monto || 0); }, 0); }
+  function suma(l) { return l.reduce(function (s, g) { return s + (g.quitado ? 0 : g.monto || 0); }, 0); }
 
   function grupos(l, campo) {
     var t = {};
-    l.forEach(function (g) { t[g[campo]] = (t[g[campo]] || 0) + (g.monto || 0); });
+    l.forEach(function (g) { if (!g.quitado) t[g[campo]] = (t[g[campo]] || 0) + (g.monto || 0); });
     return Object.keys(t).filter(function (c) { return t[c] > 0; }).sort(function (a, b) { return t[b] - t[a]; })
       .map(function (c) { return [c, t[c]]; });
   }
@@ -169,7 +174,7 @@ button:disabled{opacity:.6}
       Math.abs(dif) < 0.005 ? 'Igual que en ' + nombreAnt :
       fmt.format(Math.abs(dif)) + (dif > 0 ? ' más' : ' menos') + ' que en ' + nombreAnt + (enCurso ? ' a estas alturas' : '');
 
-    var faltan = datos.gastos.filter(function (g) { return g.monto === null; }).length;
+    var faltan = datos.gastos.filter(function (g) { return g.monto === null && !g.quitado; }).length;
     $('aviso').hidden = !faltan;
     $('aviso').textContent = faltan === 1 ? 'Un pago llegó sin monto. Tócalo en la lista para completarlo.' :
       faltan + ' pagos llegaron sin monto. Tócalos en la lista para completarlos.';
@@ -217,11 +222,41 @@ button:disabled{opacity:.6}
       izq.append(el('strong', '', g.comercio), cat);
       b.append(izq, g.monto === null ? el('span', 'falta', 'Falta el monto') : el('span', 'num', fmt.format(g.monto)));
       b.onclick = function () { abrir(g); };
-      filas.push(b);
+      var fila = el('div', 'renglon' + (g.quitado ? ' quitado' : '')), lab = el('label', 'quitar'), caja = el('input');
+      caja.type = 'checkbox';
+      caja.id = 'q' + g.id;
+      caja.checked = !!g.quitado;
+      caja.disabled = !!enVuelo[g.id];
+      caja.setAttribute('aria-label', 'Quitar ' + g.comercio + ' del total');
+      caja.onchange = function () { quitar(g, caja.checked); };
+      lab.append(caja);
+      fila.append(lab, b);
+      filas.push(fila);
     });
     if (!filas.length) filas.push(el('p', 'vacio', datos.gastos.length ? 'No hay gastos en este mes.' : 'Tu próximo pago con Apple Pay aparecerá aquí.'));
     $('lista').replaceChildren.apply($('lista'), filas);
     $('cuerpo').hidden = $('nuevo').hidden = false;
+  }
+
+  // Quitar solo saca el gasto de los totales; se queda en la lista y en la hoja para poder devolverlo.
+  function quitar(g, si) {
+    function fijar(v) { datos.gastos.forEach(function (x) { if (x.id === g.id) x.quitado = v; }); }
+    function fin() {
+      delete enVuelo[g.id];
+      pintar();
+      if (document.activeElement === document.body && $('q' + g.id)) $('q' + g.id).focus({ preventScroll: true });
+    }
+    enVuelo[g.id] = true;
+    cambios++;
+    $('errorQ').hidden = true;
+    fijar(si);
+    pintar();
+    llamar('panelQuitar', { id: g.id, quitado: si }, function () { fijar(si); fin(); }, function (e) {
+      fijar(!si);
+      $('errorQ').textContent = 'No se guardó el cambio en ' + g.comercio + '. ' + (e.message || 'Inténtalo otra vez.');
+      $('errorQ').hidden = false;
+      fin();
+    });
   }
 
   function abrir(g) {
@@ -256,7 +291,10 @@ button:disabled{opacity:.6}
   };
 
   function cargar() {
+    var antes = cambios;
     llamar('panelDatos', null, function (d) {
+      // Si marcaste algo mientras cargaba, esta respuesta ya es vieja.
+      if (datos && (antes !== cambios || Object.keys(enVuelo).length)) return;
       var primera = !datos;
       datos = d;
       if (primera) {
