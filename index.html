@@ -52,8 +52,15 @@ button.cat[aria-pressed=false].otra i{opacity:.35}
 .cuenta.fin{border-top:1px solid var(--linea);margin-top:6px;padding-top:12px;font-weight:600;font-size:20px}
 .sube{display:inline-block;color:var(--aviso);background:var(--avisoF);border-radius:8px;padding:2px 8px;font-size:14px;margin-top:4px}
 .vacio{color:var(--tinta2);padding:8px 0}
+summary.gasto{list-style:none;cursor:pointer}
+summary.gasto::-webkit-details-marker{display:none}
+summary.gasto strong::after{content:'';display:inline-block;width:7px;height:7px;margin:0 0 3px 9px;border:solid var(--tinta2);border-width:0 2px 2px 0;transform:rotate(45deg)}
+details[open]>summary.gasto strong::after{margin-bottom:-1px;transform:rotate(225deg)}
+details>div{padding-left:14px}
+#subs>:last-child:not([open]),#subs>:last-child:not([open])>summary,#subs>details:last-child>div>:last-child{border-bottom:0}
 .principal{background:var(--dato);color:#fff;border:0;border-radius:14px;min-height:50px;padding:0 20px;font-weight:600}
-#nuevo{position:fixed;left:50%;transform:translateX(-50%);bottom:max(20px,env(safe-area-inset-bottom));box-shadow:0 4px 16px rgba(0,0,0,.25)}
+#nuevo{position:fixed;left:50%;transform:translateX(-50%);bottom:max(20px,env(safe-area-inset-bottom));box-shadow:0 4px 16px rgba(0,0,0,.25);transition:opacity .2s}
+@media(max-width:859px){#nuevo.baja:not(:focus-visible){opacity:0;pointer-events:none}}
 dialog{border:0;border-radius:18px;background:var(--sup);color:var(--tinta);width:min(440px,calc(100% - 24px));padding:20px}
 dialog::backdrop{background:rgba(0,0,0,.5)}
 label{display:block;font-size:14px;color:var(--tinta2);margin-top:12px}
@@ -349,22 +356,59 @@ button:disabled{opacity:.6}
       sube: sube ? 'Subió ' + fmt.format(ult.monto - ant.monto) + ' en ' + MESL[Number(ult.fecha.slice(5, 7)) - 1] + ' (antes ' + fmt.format(ant.monto) + ')' : '' };
   }
 
+  /** En qué grupo va un cobro: por su nombre o por la categoría de su último gasto. */
+  function grupo(g) {
+    var n = ' ' + limpio(g.nombre).replace('(', ' ') + ' ', nombre = limpio(g.nombre);
+    var tiene = function (p) { return n.indexOf(' ' + p + ' ') >= 0; };
+    if (['internet', 'spectrum', 'att', 'verizon', 'tmobile', 'google fi', 'telefono', 'celular', 'telcel'].some(tiene)) return 'Internet y teléfono';
+    if (['renta', 'alquiler', 'hipoteca', 'griffis', 'estacionamiento', 'agua', 'basura', 'luz', 'gas', 'electricidad', 'paqueteria', 'renters'].some(tiene) ||
+      datos.gastos.some(function (x) { return x.categoria === 'Casa' && limpio(x.comercio) === nombre; })) return 'Casa';
+    return 'Suscripciones';
+  }
+  var abiertos = {};
+
   function pintarSubs() {
     $('secSub').hidden = !datos.subs;
     if (!datos.subs) return;
-    var hoy = datos.hoy.slice(0, 10), alMes = 0, anual = false;
-    var filas = datos.subs.map(function (g) { return [g, cobro(g)]; }).sort(function (a, b) { return a[1].fecha < b[1].fecha ? -1 : 1; }).map(function (p) {
-      var g = p[0], x = p[1], dias = Math.round((aFecha(x.fecha) - aFecha(hoy)) / 864e5);
-      alMes += (x.monto || 0) / (g.cada === 'Año' ? 12 : 1);
+    var hoy = datos.hoy.slice(0, 10), alMes = 0, anual = false, grupos = {};
+    datos.subs.map(function (g) { return [g, cobro(g)]; }).sort(function (a, b) { return a[1].fecha < b[1].fecha ? -1 : 1; }).forEach(function (p) {
+      var g = p[0], x = p[1], dias = Math.round((aFecha(x.fecha) - aFecha(hoy)) / 864e5), n = grupo(g);
+      var parte = (x.monto || 0) / (g.cada === 'Año' ? 12 : 1);
+      alMes += parte;
       if (g.cada === 'Año') anual = true;
       var notas = [el('span', 'nota', corta(x.fecha) + (dias === 0 ? ', hoy' : dias === 1 ? ', mañana' : dias < 60 ? ', en ' + dias + ' días' : '') + (g.cada === 'Año' ? ', cada año' : ''))];
       if (x.sube) notas.push(el('br'), el('span', 'sube', x.sube));
-      return renglon(g.nombre, notas, x.monto, function () { abrirL('subs', g); });
+      // Ya vienen por fecha: el primero de cada grupo es su próximo cobro.
+      var G = grupos[n] = grupos[n] || { suma: 0, prox: x.fecha, suben: [], filas: [] };
+      G.suma += parte;
+      if (x.sube) G.suben.push(g.nombre);
+      G.filas.push(renglon(g.nombre, notas, x.monto, function () { abrirL('subs', g); }));
+    });
+    var filas = ['Casa', 'Internet y teléfono', 'Suscripciones'].filter(function (n) { return grupos[n]; }).map(function (n) {
+      var G = grupos[n], d = el('details'), s = el('summary', 'gasto'), izq = el('span'), caja = el('div');
+      if (G.filas.length === 1) return G.filas[0];
+      izq.append(el('strong', '', n), el('span', 'nota', G.filas.length + ' cobros, el próximo: ' + corta(G.prox)));
+      if (G.suben.length) izq.append(el('br'), el('span', 'sube', 'Subió: ' + G.suben.join(', ')));
+      s.append(izq, el('span', 'num', fmt.format(G.suma)));
+      caja.append.apply(caja, G.filas);
+      d.append(s, caja);
+      d.open = !!abiertos[n];
+      d.ontoggle = function () { abiertos[n] = d.open; };
+      return d;
     });
     $('subTotal').textContent = filas.length ? 'Al mes son ' + fmt.format(alMes) + (anual ? ', con las anuales repartidas en 12 meses.' : '.') : '';
     if (!filas.length) filas.push(el('p', 'vacio', 'Agrega tus suscripciones para ver cuándo se cobran.'));
     $('subs').replaceChildren.apply($('subs'), filas);
   }
+
+  // En el teléfono, el botón flotante se quita al bajar para no tapar la lista y vuelve al subir.
+  var ultY = 0;
+  addEventListener('scroll', function () {
+    var y = Math.max(0, scrollY);
+    if (Math.abs(y - ultY) < 8) return;
+    $('nuevo').classList.toggle('baja', y > ultY && y > 40);
+    ultY = y;
+  }, { passive: true });
 
   var CADA = { subs: [['Mes', 'Cada mes'], ['Año', 'Cada año']],
     ingresos: [['Quincena', 'Dos veces al mes (15 y último día)'], ['Dos semanas', 'Cada dos semanas'], ['Semana', 'Cada semana'], ['Mes', 'Cada mes'], ['Una vez', 'Una sola vez']] };
