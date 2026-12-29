@@ -8,8 +8,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'">
 <title>Mis gastos</title>
 <style>
-:root{color-scheme:light dark;--fondo:#f4f5f4;--sup:#fff;--tinta:#191919;--tinta2:#62666a;--linea:#e2e4e3;--dato:#257de0;--suave:#c3d9f4;--aviso:#8a4b00;--avisoF:#fff1da}
-@media(prefers-color-scheme:dark){:root{--fondo:#101111;--sup:#191919;--tinta:#efefef;--tinta2:#a3a3a3;--linea:#2e2f2f;--dato:#338ced;--suave:#24405f;--aviso:#ffc879;--avisoF:#33260f}}
+:root{color-scheme:light dark;--fondo:#f4f5f4;--sup:#fff;--tinta:#191919;--tinta2:#62666a;--linea:#e2e4e3;--dato:#257de0;--suave:#c3d9f4;--aviso:#8a4b00;--avisoF:#fff1da;--c-comida:#f47230;--c-super:#008a17;--c-transporte:#257de0;--c-compras:#ee7fac;--c-casa:#f2a600;--c-salud:#ec4647;--c-suscripciones:#6a4ce2;--c-entretenimiento:#00b894;--c-otros:#8a8f94}
+@media(prefers-color-scheme:dark){:root{--fondo:#101111;--sup:#191919;--tinta:#efefef;--tinta2:#a3a3a3;--linea:#2e2f2f;--dato:#338ced;--suave:#24405f;--aviso:#ffc879;--avisoF:#33260f;--c-comida:#e76624;--c-super:#0aac23;--c-transporte:#338ced;--c-compras:#e24d8b;--c-casa:#d28e05;--c-salud:#eb6263;--c-suscripciones:#9887ef;--c-entretenimiento:#00a888;--c-otros:#8a8f94}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.4 -apple-system,system-ui,sans-serif;-webkit-text-size-adjust:100%}
 main{max-width:1080px;margin:0 auto;padding:20px 16px 110px}
@@ -32,11 +32,12 @@ button{cursor:pointer}
 .mes b{font-weight:inherit;padding-top:6px;min-height:28px}
 .cat{display:block;width:100%;margin-top:4px;padding:6px 0;border:0;background:none;text-align:left}
 button.cat[aria-pressed=true] .nom{font-weight:600}
-button.cat[aria-pressed=false].otra i{background:var(--suave)}
+button.cat[aria-pressed=false].otra i{opacity:.35}
 .cat .fila{display:flex;justify-content:space-between;gap:12px}
 .cat .barra{display:block;height:8px;margin-top:4px}
-.cat i{display:block;height:8px;background:var(--dato);border-radius:0 4px 4px 0;min-width:2px}
+.cat i{display:block;height:8px;background:var(--color,var(--dato));border-radius:0 4px 4px 0;min-width:2px}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.punto{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--color);margin-right:6px}
 .dia{font-size:13px;color:var(--tinta2);padding:14px 0 2px}
 .gasto{display:flex;width:100%;gap:12px;justify-content:space-between;align-items:center;text-align:left;background:none;border:0;border-bottom:1px solid var(--linea);padding:10px 0;min-height:56px}
 .gasto span:first-child{min-width:0}
@@ -133,11 +134,18 @@ button:disabled{opacity:.6}
     return Object.keys(t).filter(function (c) { return t[c] > 0; }).sort(function (a, b) { return t[b] - t[a]; })
       .map(function (c) { return [c, t[c]]; });
   }
-  function barras(caja, pares, alTocar) {
+  // Cada categoría tiene siempre el mismo color; una desconocida usa el gris de Otros.
+  function color(cat) {
+    var id = String(cat).normalize('NFD').replace(/[^A-Za-z]/g, '').toLowerCase();
+    return 'var(--c-' + id + ',var(--c-otros))';
+  }
+
+  function barras(caja, pares, colorDe, alTocar) {
     caja.replaceChildren.apply(caja, pares.map(function (p) {
       var f = el(alTocar ? 'button' : 'div', 'cat'), r = el('span', 'fila'), b = el('span', 'barra'), i = el('i');
       r.append(el('span', 'nom', p[0]), el('span', 'num', fmt.format(p[1])));
       i.style.width = p[1] / pares[0][1] * 100 + '%';
+      i.style.setProperty('--color', colorDe(p[0]));
       b.append(i); f.append(r, b);
       if (alTocar) {
         f.type = 'button';
@@ -183,10 +191,12 @@ button:disabled{opacity:.6}
     var cats = grupos(lista, 'categoria');
     if (filtro && !cats.some(function (c) { return c[0] === filtro; })) filtro = '';
     $('secCat').hidden = !cats.length;
-    barras($('cats'), cats, function (c) { filtro = filtro === c ? '' : c; pintar(); });
+    barras($('cats'), cats, color, function (c) { filtro = filtro === c ? '' : c; pintar(); });
     var coms = grupos(lista, 'comercio').slice(0, 5);
     $('secCom').hidden = !coms.length;
-    barras($('coms'), coms, null);
+    barras($('coms'), coms, function (c) {
+      return color(lista.find(function (g) { return g.comercio === c; }).categoria);
+    }, null);
     if (filtro) lista = lista.filter(function (g) { return g.categoria === filtro; });
     $('tLista').textContent = filtro || 'Gastos';
     $('todos').hidden = !filtro;
@@ -201,7 +211,10 @@ button:disabled{opacity:.6}
       }
       var b = el('button', 'gasto'), izq = el('span');
       b.type = 'button';
-      izq.append(el('strong', '', g.comercio), el('span', 'nota', g.categoria));
+      var punto = el('i', 'punto'), cat = el('span', 'nota');
+      punto.style.setProperty('--color', color(g.categoria));
+      cat.append(punto, g.categoria);
+      izq.append(el('strong', '', g.comercio), cat);
       b.append(izq, g.monto === null ? el('span', 'falta', 'Falta el monto') : el('span', 'num', fmt.format(g.monto)));
       b.onclick = function () { abrir(g); };
       filas.push(b);
