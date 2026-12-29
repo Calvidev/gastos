@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'">
+<title>Mis gastos</title>
+<style>
+:root{color-scheme:light dark;--fondo:#f4f5f4;--sup:#fff;--tinta:#191919;--tinta2:#62666a;--linea:#e2e4e3;--dato:#257de0;--suave:#c3d9f4;--aviso:#8a4b00;--avisoF:#fff1da}
+@media(prefers-color-scheme:dark){:root{--fondo:#101111;--sup:#191919;--tinta:#efefef;--tinta2:#a3a3a3;--linea:#2e2f2f;--dato:#338ced;--suave:#24405f;--aviso:#ffc879;--avisoF:#33260f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.4 -apple-system,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:1080px;margin:0 auto;padding:20px 16px 110px}
+h1,h2,p{margin:0}
+h1{font-size:15px;font-weight:500;color:var(--tinta2)}
+h1::first-letter{text-transform:uppercase}
+#total{font-size:46px;font-weight:700;letter-spacing:-.02em;line-height:1.1;margin:2px 0 4px}
+.nota{color:var(--tinta2);font-size:14px}
+section{background:var(--sup);border-radius:16px;padding:16px;margin-top:16px}
+h2{font-size:16px;font-weight:600;margin-bottom:12px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--dato);outline-offset:2px}
+#meses{display:flex;gap:4px;align-items:stretch}
+.mes{flex:1;min-width:0;border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;font-size:12px;color:var(--tinta2)}
+.mes .col{height:92px;width:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;border-bottom:1px solid var(--linea)}
+.mes i{display:block;width:24px;background:var(--suave);border-radius:4px 4px 0 0}
+.mes[aria-pressed=true]{color:var(--tinta);font-weight:600}
+.mes[aria-pressed=true] i{background:var(--dato)}
+.mes b{font-weight:inherit;padding-top:6px;min-height:28px}
+.cat{display:block;width:100%;margin-top:4px;padding:6px 0;border:0;background:none;text-align:left}
+button.cat[aria-pressed=true] .nom{font-weight:600}
+button.cat[aria-pressed=false].otra i{background:var(--suave)}
+.cat .fila{display:flex;justify-content:space-between;gap:12px}
+.cat .barra{display:block;height:8px;margin-top:4px}
+.cat i{display:block;height:8px;background:var(--dato);border-radius:0 4px 4px 0;min-width:2px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.dia{font-size:13px;color:var(--tinta2);padding:14px 0 2px}
+.gasto{display:flex;width:100%;gap:12px;justify-content:space-between;align-items:center;text-align:left;background:none;border:0;border-bottom:1px solid var(--linea);padding:10px 0;min-height:56px}
+.gasto span:first-child{min-width:0}
+.gasto strong{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.falta{color:var(--aviso);background:var(--avisoF);border-radius:8px;padding:3px 8px;font-size:14px;white-space:nowrap}
+#aviso{color:var(--aviso);background:var(--avisoF);border-radius:12px;padding:12px 14px;margin-top:16px}
+.vacio{color:var(--tinta2);padding:8px 0}
+.principal{background:var(--dato);color:#fff;border:0;border-radius:14px;min-height:50px;padding:0 20px;font-weight:600}
+#nuevo{position:fixed;left:50%;transform:translateX(-50%);bottom:max(20px,env(safe-area-inset-bottom));box-shadow:0 4px 16px rgba(0,0,0,.25)}
+dialog{border:0;border-radius:18px;background:var(--sup);color:var(--tinta);width:min(440px,calc(100% - 24px));padding:20px}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+label{display:block;font-size:14px;color:var(--tinta2);margin-top:12px}
+label input:not([type=checkbox]),label select{display:block;width:100%;min-width:0;min-height:46px;margin-top:4px;padding:0 12px;border:1px solid var(--linea);border-radius:10px;background:var(--fondo);color:var(--tinta);font-size:16px;-webkit-appearance:none;appearance:none}
+label.check{display:flex;gap:10px;align-items:center;color:var(--tinta);min-height:44px}
+label.check input{width:20px;height:20px;margin:0}
+.acciones{display:flex;gap:10px;margin-top:16px}
+.acciones button{flex:1}
+.sec{background:none;border:1px solid var(--linea);border-radius:14px;min-height:50px}
+button:disabled{opacity:.6}
+#error{color:var(--aviso);margin-top:12px}
+#cabLista{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.enlace{border:0;background:none;color:var(--dato);padding:6px 0;font-size:14px}
+#conectar{max-width:480px;margin:12vh auto 0}
+#conectar h2{font-size:22px;margin-bottom:6px}
+#conectar .principal{width:100%;margin-top:16px}
+#salir{margin-top:20px}
+@media(min-width:860px){main{padding:40px 32px 110px}#cuerpo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 20px;align-items:start}#total{font-size:60px}
+#nuevo{left:auto;right:max(32px,calc(50% - 508px));transform:none}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div id="resumen">
+  <h1 id="titulo">Cargando tus gastos…</h1>
+  <p id="total" class="num"></p>
+  <p id="comparado" class="nota"></p>
+  <p id="aviso" hidden></p>
+  </div>
+  <div id="cuerpo" hidden>
+    <div><section><h2>Últimos seis meses</h2><div id="meses"></div></section>
+    <section id="secCat"><h2>Por categoría</h2><div id="cats"></div></section>
+    <section id="secCom"><h2>Dónde gastas más</h2><div id="coms"></div></section></div>
+    <section><div id="cabLista"><h2 id="tLista">Gastos</h2><button type="button" id="todos" class="enlace" hidden>Ver todos</button></div><div id="lista"></div></section>
+  </div>
+  <form id="conectar" hidden novalidate>
+    <h2>Conecta tu tracker</h2>
+    <p class="nota">Pega el enlace de tu panel: la celda B3 de la pestaña Conexión, en tu hoja de Google. Se guarda solo en este dispositivo.</p>
+    <label>Enlace de tu panel<input id="fEnl" type="url" autocomplete="off" placeholder="https://script.google.com/…"></label>
+    <p id="errorCon" class="falta" style="white-space:normal;margin-top:12px" role="alert" hidden></p>
+    <button class="principal">Ver mis gastos</button>
+  </form>
+  <button type="button" id="salir" class="enlace" hidden>Desconectar este dispositivo</button>
+</main>
+<button id="nuevo" class="principal" hidden>Agregar gasto</button>
+<dialog id="dlg" aria-labelledby="dlgT">
+  <form id="form" novalidate>
+    <h2 id="dlgT"></h2>
+    <label>Comercio<input id="fCom" autocomplete="off" maxlength="120"></label>
+    <label>Monto en dólares<input id="fMon" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>
+    <label>Fecha y hora<input id="fFec" type="datetime-local"></label>
+    <label>Categoría<select id="fCat"></select></label>
+    <label class="check"><input id="fSie" type="checkbox">Usar siempre esta categoría para este comercio</label>
+    <p id="error" role="alert" hidden></p>
+    <div class="acciones"><button type="button" class="sec" id="cerrar">Cancelar</button><button class="principal" id="guardar">Guardar</button></div>
+  </form>
+</dialog>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var clave = '', datos = null, mes = '', editando = null, filtro = '';
+  var MES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  var MESL = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  var DIA = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+  var fmt = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+  var fmt0 = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+
+  function el(tag, clase, texto) {
+    var e = document.createElement(tag);
+    if (clase) e.className = clase;
+    if (texto !== undefined) e.textContent = texto;
+    return e;
+  }
+  function mover(m, n) {
+    var t = Number(m.slice(0, 4)) * 12 + Number(m.slice(5)) - 1 + n;
+    return Math.floor(t / 12) + '-' + ('0' + (t % 12 + 1)).slice(-2);
+  }
+  function delMes(m) { return datos.gastos.filter(function (g) { return g.fecha.slice(0, 7) === m; }); }
+  function suma(l) { return l.reduce(function (s, g) { return s + (g.monto || 0); }, 0); }
+
+  function grupos(l, campo) {
+    var t = {};
+    l.forEach(function (g) { t[g[campo]] = (t[g[campo]] || 0) + (g.monto || 0); });
+    return Object.keys(t).filter(function (c) { return t[c] > 0; }).sort(function (a, b) { return t[b] - t[a]; })
+      .map(function (c) { return [c, t[c]]; });
+  }
+  function barras(caja, pares, alTocar) {
+    caja.replaceChildren.apply(caja, pares.map(function (p) {
+      var f = el(alTocar ? 'button' : 'div', 'cat'), r = el('span', 'fila'), b = el('span', 'barra'), i = el('i');
+      r.append(el('span', 'nom', p[0]), el('span', 'num', fmt.format(p[1])));
+      i.style.width = p[1] / pares[0][1] * 100 + '%';
+      b.append(i); f.append(r, b);
+      if (alTocar) {
+        f.type = 'button';
+        f.setAttribute('aria-pressed', String(filtro === p[0]));
+        if (filtro && filtro !== p[0]) f.classList.add('otra');
+        f.onclick = function () { alTocar(p[0]); };
+      }
+      return f;
+    }));
+  }
+
+  function pintar() {
+    var actual = datos.hoy.slice(0, 7), lista = delMes(mes), total = suma(lista);
+    $('titulo').textContent = 'Gastado en ' + MESL[Number(mes.slice(5)) - 1] + ' de ' + mes.slice(0, 4);
+    $('total').textContent = fmt.format(total);
+
+    var ant = mover(mes, -1), previos = delMes(ant), enCurso = mes === actual;
+    if (enCurso) previos = previos.filter(function (g) { return g.fecha.slice(8, 10) <= datos.hoy.slice(8, 10); });
+    var dif = total - suma(previos), nombreAnt = MESL[Number(ant.slice(5)) - 1];
+    $('comparado').textContent = !previos.length ? '' :
+      Math.abs(dif) < 0.005 ? 'Igual que en ' + nombreAnt :
+      fmt.format(Math.abs(dif)) + (dif > 0 ? ' más' : ' menos') + ' que en ' + nombreAnt + (enCurso ? ' a estas alturas' : '');
+
+    var faltan = datos.gastos.filter(function (g) { return g.monto === null; }).length;
+    $('aviso').hidden = !faltan;
+    $('aviso').textContent = faltan === 1 ? 'Un pago llegó sin monto. Tócalo en la lista para completarlo.' :
+      faltan + ' pagos llegaron sin monto. Tócalos en la lista para completarlos.';
+
+    var fin = mes < mover(actual, -5) ? mover(mes, 5) : actual, tot = [];
+    for (var i = -5; i <= 0; i++) { var m = mover(fin, i); tot.push([m, suma(delMes(m))]); }
+    var max = Math.max.apply(null, tot.map(function (t) { return t[1]; }).concat(1));
+    $('meses').replaceChildren.apply($('meses'), tot.map(function (t) {
+      var b = el('button', 'mes'), col = el('span', 'col'), barra = el('i');
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(t[0] === mes));
+      b.setAttribute('aria-label', MESL[Number(t[0].slice(5)) - 1] + ': ' + fmt.format(t[1]));
+      if (t[1] > 0) { col.append(el('span', 'num', fmt0.format(t[1]))); barra.style.height = Math.max(2, t[1] / max * 68) + 'px'; col.append(barra); }
+      b.append(col, el('b', '', MES[Number(t[0].slice(5)) - 1]));
+      b.onclick = function () { mes = t[0]; pintar(); };
+      return b;
+    }));
+
+    var cats = grupos(lista, 'categoria');
+    if (filtro && !cats.some(function (c) { return c[0] === filtro; })) filtro = '';
+    $('secCat').hidden = !cats.length;
+    barras($('cats'), cats, function (c) { filtro = filtro === c ? '' : c; pintar(); });
+    var coms = grupos(lista, 'comercio').slice(0, 5);
+    $('secCom').hidden = !coms.length;
+    barras($('coms'), coms, null);
+    if (filtro) lista = lista.filter(function (g) { return g.categoria === filtro; });
+    $('tLista').textContent = filtro || 'Gastos';
+    $('todos').hidden = !filtro;
+
+    var filas = [], dia = '';
+    lista.slice().sort(function (a, b) { return a.fecha < b.fecha ? 1 : -1; }).forEach(function (g) {
+      var d = g.fecha.slice(0, 10);
+      if (d !== dia) {
+        dia = d;
+        var sem = DIA[new Date(d + 'T12:00:00Z').getUTCDay()];
+        filas.push(el('p', 'dia', d === datos.hoy.slice(0, 10) ? 'Hoy' : sem.charAt(0).toUpperCase() + sem.slice(1) + ' ' + Number(d.slice(8))));
+      }
+      var b = el('button', 'gasto'), izq = el('span');
+      b.type = 'button';
+      izq.append(el('strong', '', g.comercio), el('span', 'nota', g.categoria));
+      b.append(izq, g.monto === null ? el('span', 'falta', 'Falta el monto') : el('span', 'num', fmt.format(g.monto)));
+      b.onclick = function () { abrir(g); };
+      filas.push(b);
+    });
+    if (!filas.length) filas.push(el('p', 'vacio', datos.gastos.length ? 'No hay gastos en este mes.' : 'Tu próximo pago con Apple Pay aparecerá aquí.'));
+    $('lista').replaceChildren.apply($('lista'), filas);
+    $('cuerpo').hidden = $('nuevo').hidden = false;
+  }
+
+  function abrir(g) {
+    editando = g;
+    $('dlgT').textContent = g ? 'Editar gasto' : 'Agregar gasto';
+    $('fCom').value = g ? g.comercio : '';
+    $('fMon').value = g && g.monto !== null ? g.monto.toFixed(2) : '';
+    $('fFec').value = (g ? g.fecha : datos.hoy).replace(' ', 'T');
+    $('fCat').value = g ? g.categoria : 'Otros';
+    if (!$('fCat').value) $('fCat').value = 'Otros';
+    $('fSie').checked = false;
+    $('error').hidden = true;
+    $('dlg').showModal();
+  }
+  function ocupado(si) { $('guardar').disabled = si; $('guardar').textContent = si ? 'Guardando…' : 'Guardar'; }
+  function fallo(e) { ocupado(false); $('error').textContent = e.message || 'No se pudo guardar. Inténtalo otra vez.'; $('error').hidden = false; }
+
+  $('todos').onclick = function () { filtro = ''; pintar(); };
+  $('nuevo').onclick = function () { abrir(null); };
+  $('cerrar').onclick = function () { $('dlg').close(); };
+  $('form').onsubmit = function (ev) {
+    ev.preventDefault();
+    var g = { id: editando ? editando.id : '', comercio: $('fCom').value, monto: $('fMon').value,
+      fecha: $('fFec').value.replace('T', ' '), categoria: $('fCat').value, siempre: $('fSie').checked };
+    if (!g.comercio.trim()) return fallo({ message: 'Escribe el comercio.' });
+    if (!/[0-9]/.test(g.monto)) return fallo({ message: 'Escribe el monto.' });
+    if (!g.fecha) return fallo({ message: 'Elige la fecha.' });
+    ocupado(true);
+    llamar('panelGuardar', g, function (d) {
+      ocupado(false); filtro = ''; datos = d; mes = g.fecha.slice(0, 7); $('dlg').close(); pintar();
+    }, fallo);
+  };
+
+  function cargar() {
+    llamar('panelDatos', null, function (d) {
+      var primera = !datos;
+      datos = d;
+      if (primera) {
+        mes = d.hoy.slice(0, 7);
+        $('fCat').replaceChildren();
+        d.categorias.forEach(function (c) { $('fCat').append(el('option', '', c)); });
+      }
+      if (!$('dlg').open) pintar();
+    }, function (e) {
+      if (!datos) alFallar(e);
+    });
+  }
+  // Los datos no están en esta página: se piden a tu Apps Script con la clave guardada en este dispositivo.
+  var url = '', LLAVE = 'gastos.enlace';
+  function llamar(accion, gasto, ok, mal) {
+    // Como texto simple, el navegador no manda la consulta previa que Apps Script no sabe responder.
+    fetch(url, { method: 'POST', body: JSON.stringify({ accion: accion, clave: clave, gasto: gasto }) })
+      .then(function (r) { return r.text(); }, function () { throw new Error('No hay conexión con tu hoja. Revisa tu internet.'); })
+      .then(function (t) {
+        var d;
+        try { d = JSON.parse(t); } catch (e) { throw new Error('Google no devolvió tus datos. Revisa que el acceso de la implementación sea "Cualquier persona".'); }
+        if (!d.datos) throw new Error(d.mensaje || 'Actualiza el código de tu hoja a la versión más reciente.');
+        return d.datos;
+      }).then(ok, mal);
+  }
+  function usar(enlace) {
+    var u;
+    try { u = new URL(enlace.trim()); } catch (e) { return false; }
+    clave = u.searchParams.get('k') || '';
+    url = u.origin + u.pathname;
+    return u.origin === 'https://script.google.com' && /[/]exec$/.test(u.pathname) && !!clave;
+  }
+  function pedir(mensaje) {
+    $('resumen').hidden = $('cuerpo').hidden = $('nuevo').hidden = $('salir').hidden = true;
+    $('conectar').hidden = false;
+    $('errorCon').hidden = !mensaje;
+    $('errorCon').textContent = mensaje || '';
+  }
+  function entrar() {
+    $('conectar').hidden = true;
+    $('resumen').hidden = $('salir').hidden = false;
+    $('titulo').textContent = 'Cargando tus gastos…';
+    cargar();
+  }
+  function alFallar(e) { pedir(e.message); }
+  $('conectar').onsubmit = function (ev) {
+    ev.preventDefault();
+    var enlace = $('fEnl').value;
+    if (!usar(enlace)) return pedir('Ese no es el enlace de tu panel. Copia la celda B3 completa; empieza con https://script.google.com.');
+    localStorage.setItem(LLAVE, enlace.trim());
+    entrar();
+  };
+  $('salir').onclick = function () { localStorage.removeItem(LLAVE); location.reload(); };
+  var previo = localStorage.getItem(LLAVE);
+  if (previo) $('fEnl').value = previo;
+  if (previo && usar(previo)) entrar(); else pedir('');
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && datos) cargar(); });
+})();
+</script>
+</body>
+</html>
