@@ -46,6 +46,11 @@ button.cat[aria-pressed=false].otra i{opacity:.35}
 .gasto strong{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .falta{color:var(--aviso);background:var(--avisoF);border-radius:8px;padding:3px 8px;font-size:14px;white-space:nowrap}
 #aviso{color:var(--aviso);background:var(--avisoF);border-radius:12px;padding:12px 14px;margin-top:16px}
+.cab{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:4px}
+.cab h2{margin:0}
+.cuenta{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+.cuenta.fin{border-top:1px solid var(--linea);margin-top:6px;padding-top:12px;font-weight:600;font-size:20px}
+.sube{display:inline-block;color:var(--aviso);background:var(--avisoF);border-radius:8px;padding:2px 8px;font-size:14px;margin-top:4px}
 .vacio{color:var(--tinta2);padding:8px 0}
 .principal{background:var(--dato);color:#fff;border:0;border-radius:14px;min-height:50px;padding:0 20px;font-weight:600}
 #nuevo{position:fixed;left:50%;transform:translateX(-50%);bottom:max(20px,env(safe-area-inset-bottom));box-shadow:0 4px 16px rgba(0,0,0,.25)}
@@ -54,7 +59,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 label{display:block;font-size:14px;color:var(--tinta2);margin-top:12px}
 label input:not([type=checkbox]),label select{display:block;width:100%;min-width:0;min-height:46px;margin-top:4px;padding:0 12px;border:1px solid var(--linea);border-radius:10px;background:var(--fondo);color:var(--tinta);font-size:16px;-webkit-appearance:none;appearance:none}
 /* iPhone centra la fecha y la pega arriba si no se le indica otra cosa. */
-@supports(-webkit-touch-callout:none){label input[type=datetime-local]{display:flex;align-items:center;text-align:left}}
+@supports(-webkit-touch-callout:none){label input[type=datetime-local],label input[type=date]{display:flex;align-items:center;text-align:left}}
 ::-webkit-date-and-time-value{margin:0;text-align:left}
 label.check+label.check{margin-top:0}
 label.check{display:flex;gap:10px;align-items:center;color:var(--tinta);min-height:44px}
@@ -86,6 +91,8 @@ button:disabled{opacity:.6}
   </div>
   <div id="cuerpo" hidden>
     <div><section><h2>Últimos seis meses</h2><div id="meses"></div></section>
+    <section id="secIng"><div class="cab"><h2>Ingresos y ahorro</h2><button type="button" class="enlace" id="masIng">Agregar ingreso</button></div><div id="ahorro"></div></section>
+    <section id="secSub"><div class="cab"><h2>Próximos cobros</h2><button type="button" class="enlace" id="masSub">Agregar</button></div><p id="subTotal" class="nota"></p><div id="subs"></div></section>
     <section id="secCat"><h2>Por categoría</h2><div id="cats"></div></section>
     <section id="secCom"><h2>Dónde gastas más</h2><div id="coms"></div></section></div>
     <section><div id="cabLista"><h2 id="tLista">Gastos</h2><button type="button" id="todos" class="enlace" hidden>Ver todos</button></div><p class="nota">Toca un gasto para editarlo o quitarlo de tus totales.</p><div id="lista"></div></section>
@@ -113,10 +120,23 @@ button:disabled{opacity:.6}
     <div class="acciones"><button type="button" class="sec" id="cerrar">Cancelar</button><button class="principal" id="guardar">Guardar</button></div>
   </form>
 </dialog>
+<dialog id="dlgL" aria-labelledby="lT">
+  <form id="formL" novalidate>
+    <h2 id="lT"></h2>
+    <label><span id="lNomT"></span><input id="lNom" autocomplete="off" maxlength="120"></label>
+    <label><span id="lMonT"></span><input id="lMon" inputmode="decimal" autocomplete="off"></label>
+    <label>Se repite<select id="lCada"></select></label>
+    <label><span id="lFecT"></span><input id="lFec" type="date"></label>
+    <label id="lHasL">Último pago (opcional)<input id="lHas" type="date"></label>
+    <p id="lError" class="falta" style="white-space:normal;margin-top:12px" role="alert" hidden></p>
+    <div class="acciones"><button type="button" class="sec" id="lCerrar">Cancelar</button><button class="principal" id="lGuardar">Guardar</button></div>
+    <button type="button" class="enlace" id="lBorrar" style="margin-top:12px"></button>
+  </form>
+</dialog>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var clave = '', datos = null, mes = '', editando = null, filtro = '', inicial = '', cambios = 0;
+  var clave = '', datos = null, mes = '', editando = null, filtro = '', inicial = '', cambios = 0, tipoL = '', editandoL = null;
   var MES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
   var MESL = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
   var DIA = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
@@ -196,6 +216,9 @@ button:disabled{opacity:.6}
       return b;
     }));
 
+    pintarAhorro(total, enCurso);
+    pintarSubs();
+
     var cats = grupos(lista, 'categoria');
     if (filtro && !cats.some(function (c) { return c[0] === filtro; })) filtro = '';
     $('secCat').hidden = !cats.length;
@@ -231,6 +254,169 @@ button:disabled{opacity:.6}
     $('lista').replaceChildren.apply($('lista'), filas);
     $('cuerpo').hidden = $('nuevo').hidden = false;
   }
+
+  /* Fechas como texto 'AAAA-MM-DD', calculadas en UTC para que el horario de verano no las mueva. */
+  function aFecha(s) { return new Date(s + 'T12:00:00Z'); }
+  function aTexto(d) { return d.toISOString().slice(0, 10); }
+  function masDias(s, n) { var d = aFecha(s); d.setUTCDate(d.getUTCDate() + n); return aTexto(d); }
+  function ultimoDia(m) { return new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5)), 0)).getUTCDate(); }
+  function enMes(m, dia) { return m + '-' + ('0' + Math.min(dia, ultimoDia(m))).slice(-2); }
+  function corta(s) {
+    return Number(s.slice(8)) + ' ' + MES[Number(s.slice(5, 7)) - 1] + (s.slice(0, 4) === datos.hoy.slice(0, 4) ? '' : ' ' + s.slice(0, 4));
+  }
+
+  /** Las fechas en que cae un ingreso dentro de un mes. */
+  function pagosDe(g, m) {
+    var f = [], d;
+    if (g.cada === 'Una vez') f = [g.fecha];
+    else if (g.cada === 'Mes') f = [enMes(m, Number(g.fecha.slice(8)))];
+    else if (g.cada === 'Quincena') f = [enMes(m, 15), enMes(m, 31)];
+    else {
+      var paso = g.cada === 'Semana' ? 7 : 14, ini = m + '-01';
+      d = g.fecha;
+      if (d < ini) d = masDias(d, Math.ceil(Math.round((aFecha(ini) - aFecha(d)) / 864e5) / paso) * paso);
+      for (; d.slice(0, 7) <= m; d = masDias(d, paso)) f.push(d);
+    }
+    return f.filter(function (x) { return x.slice(0, 7) === m && x >= g.fecha && (!g.hasta || x <= g.hasta); });
+  }
+
+  function linea(texto, monto, clase) {
+    var f = el('div', 'cuenta' + (clase ? ' ' + clase : ''));
+    f.append(el('span', '', texto), el('span', 'num', fmt.format(monto)));
+    return f;
+  }
+  /** Un renglón que se toca para editar. */
+  function renglon(titulo, notas, monto, alTocar) {
+    var b = el('button', 'gasto'), izq = el('span');
+    b.type = 'button';
+    izq.append(el('strong', '', titulo));
+    notas.forEach(function (n) { izq.append(n); });
+    b.append(izq, monto === null ? el('span', 'falta', 'Falta el monto') : el('span', 'num', fmt.format(monto)));
+    b.onclick = alTocar;
+    return b;
+  }
+
+  function pintarAhorro(gastado, enCurso) {
+    $('secIng').hidden = !datos.ingresos;
+    if (!datos.ingresos) return;
+    var total = 0, pendiente = 0, hoy = datos.hoy.slice(0, 10), filas = [];
+    datos.ingresos.forEach(function (g) {
+      var f = pagosDe(g, mes), suyo = f.length * (g.monto || 0);
+      if (!f.length) return;
+      total += suyo;
+      pendiente += f.filter(function (x) { return x > hoy; }).length * (g.monto || 0);
+      filas.push(renglon(g.nombre, [el('span', 'nota', f.map(corta).join(', '))], suyo, function () { abrirL('ingresos', g); }));
+    });
+    // Los que no caen en este mes también se pueden tocar, para corregirlos.
+    datos.ingresos.forEach(function (g) {
+      if (!pagosDe(g, mes).length) filas.push(renglon(g.nombre, [el('span', 'nota', 'Sin pagos este mes')], 0, function () { abrirL('ingresos', g); }));
+    });
+    if (!datos.ingresos.length) {
+      filas = [el('p', 'vacio', 'Agrega lo que ganas para ver cuánto te queda cada mes.')];
+    } else {
+      var queda = total - gastado;
+      filas.push(linea('Ingresos', total), linea('Gastos', gastado),
+        linea(queda < 0 ? 'Gastaste de más' : enCurso ? 'Te queda' : 'Ahorraste', Math.abs(queda), 'fin'));
+      if (pendiente) filas.push(el('p', 'nota', 'Incluye ' + fmt.format(pendiente) + ' que aún no recibes.'));
+      if (enCurso) {
+        var falta = (datos.subs || []).reduce(function (s, g) {
+          var x = cobro(g);
+          return s + (x.fecha.slice(0, 7) === mes ? x.monto || 0 : 0);
+        }, 0);
+        if (falta) filas.push(el('p', 'nota', 'Este mes faltan ' + fmt.format(falta) + ' de suscripciones por cobrarse.'));
+      }
+    }
+    $('ahorro').replaceChildren.apply($('ahorro'), filas);
+  }
+
+  function limpio(s) { return String(s).toLowerCase().normalize('NFD').replace(/[^a-z0-9( ]/g, '').trim(); }
+
+  /** Próxima fecha, monto y, si el último cobro subió, cuánto. */
+  function cobro(g) {
+    var hoy = datos.hoy.slice(0, 10), nombre = limpio(g.nombre), paso = g.cada === 'Año' ? 12 : 1;
+    // "Telcel (saldo)" no cuenta como cobro de "Telcel": el paréntesis marca otra cosa.
+    var hechos = datos.gastos.filter(function (x) {
+      var c = limpio(x.comercio);
+      return !x.quitado && x.monto !== null && (c === nombre || (c.indexOf(nombre + ' ') === 0 && c.charAt(nombre.length + 1) !== '('));
+    }).sort(function (a, b) { return a.fecha < b.fecha ? -1 : 1; });
+    var ult = hechos[hechos.length - 1], ant = hechos[hechos.length - 2];
+    var dia = Number(g.fecha.slice(8)), m = g.fecha.slice(0, 7), f = g.fecha;
+    // Avanza hasta hoy; si el cobro de hoy ya llegó, pasa al siguiente.
+    while (f < hoy || (f === hoy && ult && ult.fecha.slice(0, 10) === hoy)) { m = mover(m, paso); f = enMes(m, dia); }
+    var sube = ult && ant && ult.monto - ant.monto >= 1 && ult.monto >= ant.monto * 1.05 &&
+      (aFecha(hoy) - aFecha(ult.fecha.slice(0, 10))) / 864e5 < 45;
+    return { fecha: f, monto: g.monto !== null ? g.monto : ult ? ult.monto : null,
+      sube: sube ? 'Subió ' + fmt.format(ult.monto - ant.monto) + ' en ' + MESL[Number(ult.fecha.slice(5, 7)) - 1] + ' (antes ' + fmt.format(ant.monto) + ')' : '' };
+  }
+
+  function pintarSubs() {
+    $('secSub').hidden = !datos.subs;
+    if (!datos.subs) return;
+    var hoy = datos.hoy.slice(0, 10), alMes = 0, anual = false;
+    var filas = datos.subs.map(function (g) { return [g, cobro(g)]; }).sort(function (a, b) { return a[1].fecha < b[1].fecha ? -1 : 1; }).map(function (p) {
+      var g = p[0], x = p[1], dias = Math.round((aFecha(x.fecha) - aFecha(hoy)) / 864e5);
+      alMes += (x.monto || 0) / (g.cada === 'Año' ? 12 : 1);
+      if (g.cada === 'Año') anual = true;
+      var notas = [el('span', 'nota', corta(x.fecha) + (dias === 0 ? ', hoy' : dias === 1 ? ', mañana' : dias < 60 ? ', en ' + dias + ' días' : '') + (g.cada === 'Año' ? ', cada año' : ''))];
+      if (x.sube) notas.push(el('br'), el('span', 'sube', x.sube));
+      return renglon(g.nombre, notas, x.monto, function () { abrirL('subs', g); });
+    });
+    $('subTotal').textContent = filas.length ? 'Al mes son ' + fmt.format(alMes) + (anual ? ', con las anuales repartidas en 12 meses.' : '.') : '';
+    if (!filas.length) filas.push(el('p', 'vacio', 'Agrega tus suscripciones para ver cuándo se cobran.'));
+    $('subs').replaceChildren.apply($('subs'), filas);
+  }
+
+  var CADA = { subs: [['Mes', 'Cada mes'], ['Año', 'Cada año']],
+    ingresos: [['Quincena', 'Dos veces al mes (15 y último día)'], ['Dos semanas', 'Cada dos semanas'], ['Semana', 'Cada semana'], ['Mes', 'Cada mes'], ['Una vez', 'Una sola vez']] };
+  function abrirL(tipo, g) {
+    var sub = tipo === 'subs';
+    tipoL = tipo; editandoL = g;
+    $('lT').textContent = (g ? 'Editar ' : 'Agregar ') + (sub ? 'suscripción' : 'ingreso');
+    $('lNomT').textContent = sub ? 'Nombre, igual que en tus gastos' : 'Concepto';
+    $('lMonT').textContent = sub ? 'Monto en dólares (opcional)' : 'Monto de cada pago, en dólares';
+    $('lMon').placeholder = sub ? 'El del último cobro' : '0.00';
+    $('lFecT').textContent = sub ? 'Próximo cobro' : 'Primer pago';
+    $('lHasL').hidden = sub;
+    $('lCada').replaceChildren.apply($('lCada'), CADA[tipo].map(function (c) { var o = el('option', '', c[1]); o.value = c[0]; return o; }));
+    $('lNom').value = g ? g.nombre : '';
+    $('lMon').value = g && g.monto !== null ? g.monto.toFixed(2) : '';
+    if (g) $('lCada').value = g.cada;
+    $('lFec').value = g ? (sub ? cobro(g).fecha : g.fecha) : datos.hoy.slice(0, 10);
+    $('lHas').value = g ? g.hasta : '';
+    $('lBorrar').hidden = !g;
+    $('lBorrar').textContent = sub ? 'Borrar esta suscripción' : 'Borrar este ingreso';
+    delete $('lBorrar').dataset.seguro;
+    $('lError').hidden = true;
+    $('dlgL').showModal();
+  }
+  function errorL(t) { $('lError').textContent = t; $('lError').hidden = false; }
+  function mandarL(g) {
+    g.tipo = tipoL; g.id = editandoL ? editandoL.id : '';
+    $('lGuardar').disabled = $('lBorrar').disabled = true;
+    $('lGuardar').textContent = 'Guardando…';
+    function listo() { $('lGuardar').disabled = $('lBorrar').disabled = false; $('lGuardar').textContent = 'Guardar'; }
+    llamar('panelLista', g, function (d) { cambios++; listo(); datos = d; $('dlgL').close(); pintar(); },
+      function (e) { listo(); errorL(e.message || 'No se pudo guardar. Inténtalo otra vez.'); });
+  }
+  $('masIng').onclick = function () { abrirL('ingresos', null); };
+  $('masSub').onclick = function () { abrirL('subs', null); };
+  $('lCerrar').onclick = function () { $('dlgL').close(); };
+  $('lBorrar').onclick = function () {
+    if (this.dataset.seguro) return mandarL({ borrar: true });
+    this.dataset.seguro = '1';
+    this.textContent = '¿Seguro? Toca otra vez para borrar';
+  };
+  $('formL').onsubmit = function (ev) {
+    ev.preventDefault();
+    var g = { nombre: $('lNom').value, monto: $('lMon').value, cada: $('lCada').value, fecha: $('lFec').value, hasta: tipoL === 'subs' ? '' : $('lHas').value };
+    // Si no tocaste la fecha, conserva el día original (un cobro del 31 se ve como 28 en febrero).
+    if (tipoL === 'subs' && editandoL && g.fecha === cobro(editandoL).fecha) g.fecha = editandoL.fecha;
+    if (!g.nombre.trim()) return errorL('Escribe el nombre.');
+    if (g.monto.trim() ? !/[0-9]/.test(g.monto) : tipoL === 'ingresos') return errorL('Escribe el monto.');
+    if (!g.fecha) return errorL('Elige la fecha.');
+    if (g.hasta && g.hasta < g.fecha) return errorL('El último pago no puede ser antes del primero.');
+    mandarL(g);
+  };
 
   function abrir(g) {
     editando = g;
@@ -295,7 +481,7 @@ button:disabled{opacity:.6}
         $('fCat').replaceChildren();
         d.categorias.forEach(function (c) { $('fCat').append(el('option', '', c)); });
       }
-      if (!$('dlg').open) pintar();
+      if (!$('dlg').open && !$('dlgL').open) pintar();
     }, function (e) {
       if (!datos) alFallar(e);
     });
