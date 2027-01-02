@@ -83,6 +83,8 @@ button:disabled{opacity:.6}
 #conectar h2{font-size:22px;margin-bottom:6px}
 #conectar .principal{width:100%;margin-top:16px}
 #salir{margin-top:20px}
+#hoja:not([hidden]){display:flex;align-items:center;justify-content:center;margin-top:20px;color:inherit;text-decoration:none}
+@media(min-width:860px){#hoja:not([hidden]){width:max-content;padding:0 24px}}
 @media(min-width:860px){main{padding:40px 32px 110px}#cuerpo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 20px;align-items:start}#total{font-size:60px}
 #nuevo{left:auto;right:max(32px,calc(50% - 508px));transform:none}}
 [hidden]{display:none!important}
@@ -104,6 +106,7 @@ button:disabled{opacity:.6}
     <section id="secCom"><h2>Dónde gastas más</h2><div id="coms"></div></section></div>
     <section><div id="cabLista"><h2 id="tLista">Gastos</h2><button type="button" id="todos" class="enlace" hidden>Ver todos</button></div><p class="nota">Toca un gasto para editarlo o quitarlo de tus totales.</p><div id="lista"></div></section>
   </div>
+  <a id="hoja" class="sec" target="_blank" rel="noopener" hidden>Abrir mi hoja de Google</a>
   <form id="conectar" hidden novalidate>
     <h2>Conecta tu tracker</h2>
     <p class="nota">Pega el enlace de tu panel: la celda B3 de la pestaña Conexión, en tu hoja de Google. Se guarda solo en este dispositivo.</p>
@@ -193,6 +196,9 @@ button:disabled{opacity:.6}
   }
 
   function pintar() {
+    // El enlace directo llega con los datos, porque el código de la página es público. Sin él, abre la lista de hojas.
+    $('hoja').href = datos.hoja || 'https://docs.google.com/spreadsheets/';
+    $('hoja').hidden = false;
     var actual = datos.hoy.slice(0, 7), lista = delMes(mes), total = suma(lista);
     $('titulo').textContent = 'Gastado en ' + MESL[Number(mes.slice(5)) - 1] + ' de ' + mes.slice(0, 4);
     $('total').textContent = fmt.format(total);
